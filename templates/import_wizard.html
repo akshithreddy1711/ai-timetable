@@ -1,0 +1,329 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="dashboard-container">
+    <header class="page-header">
+        <div style="display: flex; align-items: center; gap: 1rem;">
+            <a href="{{ url_for('manage_users') }}" class="back-link">← Back to Users</a>
+            <h1>Import Students</h1>
+        </div>
+        <p class="subtitle">Bulk create student accounts from CSV.</p>
+    </header>
+
+    <!-- Wizard Progress -->
+    <div class="stepper">
+        <div class="step active" id="step-indicator-1">
+            <div class="step-number">1</div>
+            <div class="step-title">Upload File</div>
+        </div>
+        <div class="step" id="step-indicator-2">
+            <div class="step-number">2</div>
+            <div class="step-title">Map Columns</div>
+        </div>
+        <div class="step" id="step-indicator-3">
+            <div class="step-number">3</div>
+            <div class="step-title">Preview & Confirm</div>
+        </div>
+    </div>
+
+    <!-- Step 1: Upload -->
+    <div id="step-1" class="wizard-step">
+        <div class="panel" style="text-align: center; padding: 4rem 2rem;">
+            <div style="font-size: 3rem; margin-bottom: 1rem;">📂</div>
+            <h2 style="margin-bottom: 0.5rem;">Upload Student List</h2>
+            <p style="color: var(--muted); margin-bottom: 2rem;">Drag & drop your CSV file here, or click to browse.</p>
+
+            <input type="file" id="fileInput" accept=".csv" style="display: none;" onchange="handleFileSelect(this)">
+            <button class="primary-btn" onclick="document.getElementById('fileInput').click()">Select CSV File</button>
+
+            <div id="file-info" class="hidden"
+                style="margin-top: 2rem; padding: 1rem; background: var(--surface); border-radius: 8px; display: inline-block;">
+                <span id="filename" style="font-weight: 500;">filename.csv</span>
+                <span id="filesize" style="color: var(--muted); margin-left: 0.5rem;">(12KB)</span>
+            </div>
+        </div>
+        <div style="margin-top: 1rem; text-align: right;">
+            <button class="primary-btn" id="btn-step-1-next" disabled onclick="goToStep(2)">Next: Map Columns →</button>
+        </div>
+    </div>
+
+    <!-- Step 2: Map Columns -->
+    <div id="step-2" class="wizard-step hidden">
+        <div class="panel">
+            <div class="panel-header">
+                <h2>Map Your Columns</h2>
+                <div style="display: flex; align-items: center; gap: 0.5rem;">
+                    <input type="checkbox" id="hasHeader" checked onchange="renderMappingUI()">
+                    <label for="hasHeader" style="font-size: 0.9rem; user-select: none;">First row is header</label>
+                </div>
+            </div>
+
+            <div class="mapping-grid"
+                style="display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; margin-top: 1.5rem;">
+                <!-- Name Mapping -->
+                <div class="mapping-card"
+                    style="background: var(--surface); padding: 1.5rem; border-radius: 8px; border: 1px solid var(--panel-border);">
+                    <h3 style="margin-bottom: 1rem; font-size: 1.1rem;">Student Name</h3>
+
+                    <div style="margin-bottom: 1rem;">
+                        <label style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer;">
+                            <input type="radio" name="nameMode" value="single" checked onchange="toggleNameMode()">
+                            <span>Single Column (Full Name)</span>
+                        </label>
+                        <label
+                            style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer; margin-top: 0.5rem;">
+                            <input type="radio" name="nameMode" value="composite" onchange="toggleNameMode()">
+                            <span>Multiple Columns (First, Last)</span>
+                        </label>
+                    </div>
+
+                    <div id="name-single-input">
+                        <label class="field-label">Select Name Column</label>
+                        <select id="map-name-full" class="input-control column-select"></select>
+                    </div>
+
+                    <div id="name-composite-input" class="hidden">
+                        <div style="margin-bottom: 0.75rem;">
+                            <label class="field-label">First Name</label>
+                            <select id="map-name-first" class="input-control column-select"></select>
+                        </div>
+                        <div style="margin-bottom: 0.75rem;">
+                            <label class="field-label">Middle Name (Optional)</label>
+                            <select id="map-name-middle" class="input-control column-select"></select>
+                        </div>
+                        <div>
+                            <label class="field-label">Last Name</label>
+                            <select id="map-name-last" class="input-control column-select"></select>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Grade Mapping -->
+                <div class="mapping-card"
+                    style="background: var(--surface); padding: 1.5rem; border-radius: 8px; border: 1px solid var(--panel-border);">
+                    <h3 style="margin-bottom: 1rem; font-size: 1.1rem;">Grade Level</h3>
+                    <p style="font-size: 0.9rem; color: var(--muted); margin-bottom: 1rem;">
+                        We'll automatically detect "Class 1", "Grade 1", "1", etc.
+                    </p>
+                    <label class="field-label">Select Grade Column</label>
+                    <select id="map-grade" class="input-control column-select"></select>
+                </div>
+            </div>
+        </div>
+        <div style="margin-top: 1rem; display: flex; justify-content: space-between;">
+            <button class="secondary-btn" onclick="goToStep(1)">← Back</button>
+            <button class="primary-btn" onclick="generatePreview()">Next: Preview →</button>
+        </div>
+    </div>
+
+    <!-- Step 3: Preview -->
+    <div id="step-3" class="wizard-step hidden">
+        <div class="panel">
+            <div class="panel-header">
+                <h2>Preview & Confirm</h2>
+                <div id="preview-stats" style="font-size: 0.9rem; color: var(--muted);">
+                    Found 0 students
+                </div>
+            </div>
+
+            <div class="table-responsive" style="max-height: 400px; overflow-y: auto;">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Status</th>
+                            <th>Name</th>
+                            <th>Username (Generated)</th>
+                            <th>Grade</th>
+                        </tr>
+                    </thead>
+                    <tbody id="preview-body">
+                        <!-- Populated by JS -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        <div style="margin-top: 1rem; display: flex; justify-content: space-between;">
+            <button class="secondary-btn" onclick="goToStep(2)">← Back</button>
+            <button class="primary-btn" onclick="confirmImport()">Confirm Import</button>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.3.0/papaparse.min.js"></script>
+<script>
+    let csvData = [];
+    let csvHeaders = [];
+    let previewData = [];
+
+    function handleFileSelect(input) {
+        const file = input.files[0];
+        if (!file) return;
+
+        document.getElementById('filename').textContent = file.name;
+        document.getElementById('filesize').textContent = (file.size / 1024).toFixed(1) + ' KB';
+        document.getElementById('file-info').classList.remove('hidden');
+        document.getElementById('btn-step-1-next').disabled = false;
+
+        Papa.parse(file, {
+            complete: function (results) {
+                csvData = results.data;
+                console.log("Parsed CSV:", csvData.slice(0, 5));
+                renderMappingUI();
+            },
+            skipEmptyLines: true
+        });
+    }
+
+    function goToStep(step) {
+        document.querySelectorAll('.wizard-step').forEach(el => el.classList.add('hidden'));
+        document.getElementById('step-' + step).classList.remove('hidden');
+
+        document.querySelectorAll('.step').forEach(el => el.classList.remove('active'));
+        document.getElementById('step-indicator-' + step).classList.add('active');
+    }
+
+    function renderMappingUI() {
+        const hasHeader = document.getElementById('hasHeader').checked;
+        csvHeaders = hasHeader ? csvData[0] : csvData[0].map((_, i) => `Column ${i + 1}`);
+
+        const selects = document.querySelectorAll('.column-select');
+        selects.forEach(select => {
+            const currentVal = select.value;
+            select.innerHTML = '<option value="">-- Select Column --</option>';
+            csvHeaders.forEach((header, index) => {
+                const opt = document.createElement('option');
+                opt.value = index;
+                opt.textContent = header;
+                select.appendChild(opt);
+            });
+            // Try to restore value or auto-detect
+            if (currentVal && currentVal < csvHeaders.length) {
+                select.value = currentVal;
+            } else {
+                autoDetectColumn(select, csvHeaders);
+            }
+        });
+    }
+
+    function autoDetectColumn(select, headers) {
+        const id = select.id;
+        const lowerHeaders = headers.map(h => h.toLowerCase());
+        let match = -1;
+
+        if (id === 'map-name-full') {
+            match = lowerHeaders.findIndex(h => h.includes('name') || h.includes('student'));
+        } else if (id === 'map-name-first') {
+            match = lowerHeaders.findIndex(h => h.includes('first') || h === 'fname');
+        } else if (id === 'map-name-middle') {
+            match = lowerHeaders.findIndex(h => h.includes('middle') || h === 'mname');
+        } else if (id === 'map-name-last') {
+            match = lowerHeaders.findIndex(h => h.includes('last') || h === 'lname' || h === 'surname');
+        } else if (id === 'map-grade') {
+            match = lowerHeaders.findIndex(h => h.includes('grade') || h.includes('class') || h.includes('level'));
+        }
+
+        if (match !== -1) select.value = match;
+    }
+
+    function toggleNameMode() {
+        const mode = document.querySelector('input[name="nameMode"]:checked').value;
+        if (mode === 'single') {
+            document.getElementById('name-single-input').classList.remove('hidden');
+            document.getElementById('name-composite-input').classList.add('hidden');
+        } else {
+            document.getElementById('name-single-input').classList.add('hidden');
+            document.getElementById('name-composite-input').classList.remove('hidden');
+        }
+    }
+
+    async function generatePreview() {
+        const hasHeader = document.getElementById('hasHeader').checked;
+        const nameMode = document.querySelector('input[name="nameMode"]:checked').value;
+
+        // Prepare mapping config
+        const mapping = {
+            nameMode: nameMode,
+            nameFull: document.getElementById('map-name-full').value,
+            nameFirst: document.getElementById('map-name-first').value,
+            nameMiddle: document.getElementById('map-name-middle').value,
+            nameLast: document.getElementById('map-name-last').value,
+            grade: document.getElementById('map-grade').value
+        };
+
+        // Validate mapping
+        if (nameMode === 'single' && !mapping.nameFull) return alert("Please map the Name column.");
+        if (nameMode === 'composite' && (!mapping.nameFirst || !mapping.nameLast)) return alert("Please map First and Last Name columns.");
+        if (!mapping.grade) return alert("Please map the Grade column.");
+
+        // Send to backend for processing
+        try {
+            const response = await fetch('/users/import/preview', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    rows: hasHeader ? csvData.slice(1) : csvData,
+                    mapping: mapping
+                })
+            });
+
+            const result = await response.json();
+            if (result.status === 'success') {
+                previewData = result.data;
+                renderPreviewTable(previewData);
+                goToStep(3);
+            } else {
+                alert(result.message || "Error generating preview");
+            }
+        } catch (e) {
+            console.error(e);
+            alert("An error occurred while generating preview.");
+        }
+    }
+
+    function renderPreviewTable(data) {
+        const tbody = document.getElementById('preview-body');
+        tbody.innerHTML = '';
+
+        document.getElementById('preview-stats').textContent = `Found ${data.length} students`;
+
+        data.forEach(user => {
+            const tr = document.createElement('tr');
+
+            let statusBadge = '';
+            if (user.status === 'valid') statusBadge = '<span class="badge" style="background: rgba(52, 211, 153, 0.15); color: #34d399;">Ready</span>';
+            else if (user.status === 'duplicate') statusBadge = '<span class="badge" style="background: rgba(248, 113, 113, 0.15); color: #f87171;">Duplicate</span>';
+            else if (user.status === 'renamed') statusBadge = '<span class="badge" style="background: rgba(251, 191, 36, 0.15); color: #fbbf24;">Renamed</span>';
+
+            tr.innerHTML = `
+                <td>${statusBadge}</td>
+                <td>${user.name}</td>
+                <td>${user.username}</td>
+                <td>${user.grade}</td>
+            `;
+            tbody.appendChild(tr);
+        });
+    }
+
+    async function confirmImport() {
+        if (!confirm(`Ready to import ${previewData.length} students?`)) return;
+
+        try {
+            const response = await fetch('/users/import/confirm', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ users: previewData })
+            });
+
+            const result = await response.json();
+            if (result.status === 'success') {
+                alert(`Successfully imported ${result.count} students!`);
+                window.location.href = "{{ url_for('manage_users', view='student') }}";
+            } else {
+                alert(result.message || "Import failed");
+            }
+        } catch (e) {
+            alert("An error occurred during import.");
+        }
+    }
+</script>
+{% endblock %}

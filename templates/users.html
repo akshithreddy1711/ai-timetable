@@ -1,0 +1,400 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="dashboard-container">
+    <header class="page-header">
+        <h1>Manage Users</h1>
+        <p class="subtitle">Create and manage system access accounts.</p>
+    </header>
+
+    <!-- Level 1: Main Category Selection -->
+    <div id="main-categories" class="action-cards" style="margin-top: 2rem;">
+        <div class="action-card" onclick="openCategory('admin')" style="cursor: pointer;">
+            <div class="icon" style="color: var(--danger);">🛡️</div>
+            <h3>Administration</h3>
+            <p>Manage system administrators</p>
+        </div>
+        <div class="action-card" onclick="openCategory('teacher')" style="cursor: pointer;">
+            <div class="icon" style="color: var(--accent);">👨‍🏫</div>
+            <h3>Teachers</h3>
+            <p>Manage teaching staff</p>
+        </div>
+        <div class="action-card" onclick="openCategory('student')" style="cursor: pointer;">
+            <div class="icon" style="color: var(--success);">🎓</div>
+            <h3>Students</h3>
+            <p>Manage student accounts by grade</p>
+        </div>
+    </div>
+
+    <!-- Level 2: Category View -->
+    <div id="category-view" class="hidden">
+        <div style="margin-bottom: 2rem;">
+            <button class="secondary-btn" onclick="showMainCategories()">← Back to Categories</button>
+        </div>
+
+        <!-- Dynamic Header -->
+        <h2 id="category-title" style="margin-bottom: 1.5rem;">Category</h2>
+
+        <!-- Add User Form (Context Aware) -->
+        <div class="panel" style="max-width: 500px; margin-bottom: 2rem;" id="add-user-panel">
+            <h3 style="margin-bottom: 1rem; font-size: 1.1rem;">
+                Add New <span id="add-user-role-label">User</span>
+                <span id="add-user-grade-badge" class="badge hidden"
+                    style="margin-left: 0.5rem; font-size: 0.9rem; vertical-align: middle;"></span>
+            </h3>
+            <form action="{{ url_for('manage_users') }}" method="POST">
+                <input type="hidden" id="role" name="role">
+                <input type="hidden" id="grade_level_hidden" name="grade_level">
+
+                <div class="form-group">
+                    <label class="field-label" for="username">Username</label>
+                    <input type="text" id="username" name="username" class="input-control" required
+                        placeholder="e.g. john_doe">
+                </div>
+                <div class="form-group">
+                    <label class="field-label" for="password">Password</label>
+                    <input type="password" id="password" name="password" class="input-control" required
+                        placeholder="••••••••">
+                </div>
+
+                <button type="submit" class="primary-btn" style="width: 100%; justify-content: center;">Add
+                    User</button>
+            </form>
+        </div>
+
+        <!-- Content Area -->
+
+        <!-- Admin List -->
+        <div id="admin-list" class="category-content hidden">
+            <div class="panel">
+                <div class="table-responsive">
+                    <table class="data-table users-table">
+                        <thead>
+                            <tr>
+                                <th>Username</th>
+                                <th>Role</th>
+                                <th style="text-align: right;">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for user in grouped_users['admin'] %}
+                            <tr id="user-{{ user.id }}">
+                                <td>
+                                    <div style="font-weight: 500;">{{ user.username }}</div>
+                                </td>
+                                <td><span class="badge"
+                                        style="background: rgba(248, 113, 113, 0.15); color: #f87171; border: 1px solid rgba(248, 113, 113, 0.3);">Admin</span>
+                                </td>
+                                <td style="text-align: right;">
+                                    {% if user.id != current_user.id %}
+                                    <button class="danger-btn small" onclick="deleteUser({{ user.id }})">Delete</button>
+                                    {% else %}
+                                    <span style="color: var(--muted); font-size: 0.85rem;">(You)</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% else %}
+                            <tr>
+                                <td colspan="3" style="text-align: center; color: var(--muted);">No administrators
+                                    found.</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Reset System Button (Only visible in Admin view) -->
+                <div id="reset-system-container" class="hidden"
+                    style="margin-top: 3rem; border-top: 1px solid var(--panel-border); padding-top: 2rem;">
+                    <h3 style="color: var(--danger); margin-bottom: 1rem;">Danger Zone</h3>
+                    <p style="color: var(--muted); margin-bottom: 1rem;">Resetting the system will delete ALL students,
+                        teachers, and timetables. Only administrator accounts will be preserved.</p>
+                    <button class="danger-btn" onclick="confirmReset()">⚠ Reset System Data</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Teacher List -->
+        <div id="teacher-list" class="category-content hidden">
+            <div class="panel">
+                <div class="table-responsive">
+                    <table class="data-table users-table">
+                        <thead>
+                            <tr>
+                                <th>Username</th>
+                                <th>Role</th>
+                                <th style="text-align: right;">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for user in grouped_users['teacher'] %}
+                            <tr id="user-{{ user.id }}">
+                                <td>
+                                    <div style="font-weight: 500;">{{ user.username }}</div>
+                                </td>
+                                <td><span class="badge"
+                                        style="background: rgba(56, 189, 248, 0.15); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.3);">Teacher</span>
+                                </td>
+                                <td style="text-align: right;">
+                                    <button class="danger-btn small" onclick="deleteUser({{ user.id }})">Delete</button>
+                                </td>
+                            </tr>
+                            {% else %}
+                            <tr>
+                                <td colspan="3" style="text-align: center; color: var(--muted);">No teachers found.</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Student View (Grade Grid) -->
+        <div id="student-view" class="category-content hidden">
+            <!-- Import Button (Moved Here) -->
+            <div id="import-students-btn" style="margin-bottom: 1.5rem; display: flex; justify-content: flex-end;">
+                <a href="{{ url_for('import_students_wizard') }}" class="primary-btn" style="text-decoration: none;">
+                    📂 Import Students
+                </a>
+            </div>
+
+            <!-- Grade Grid -->
+            <div id="grade-selection-grid" class="grade-grid">
+                {% for i in range(1, 13) %}
+                {% set grade_key = 'Grade ' ~ i %}
+                <div class="grade-card" onclick="showGradeStudents('{{ grade_key }}')" style="cursor: pointer;">
+                    <div class="grade-number">{{ i }}</div>
+                    <div class="grade-label">Grade {{ i }}</div>
+                    <div class="grade-status">
+                        {% set count = grouped_users['student'].get(grade_key, [])|length %}
+                        <span class="status-badge {% if count > 0 %}success{% endif %}">
+                            {{ count }} Students
+                        </span>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+
+            <!-- Student Lists (Hidden initially) -->
+            <div id="student-lists-container" class="hidden">
+                <div style="margin-bottom: 1rem;">
+                    <button class="secondary-btn small" onclick="showGradeGrid()">← Back to Grades</button>
+                </div>
+
+                {% for grade, students in grouped_users['student'].items() %}
+                <div id="list-{{ grade|replace(' ', '-') }}" class="grade-student-list hidden">
+                    <h3 style="font-size: 1.1rem; margin-bottom: 1rem; color: var(--text);">{{ grade }} Students</h3>
+                    <div class="panel">
+                        <div class="table-responsive">
+                            <table class="data-table users-table">
+                                <thead>
+                                    <tr>
+                                        <th>Username</th>
+                                        <th>Role</th>
+                                        <th style="text-align: right;">Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for user in students %}
+                                    <tr id="user-{{ user.id }}">
+                                        <td>
+                                            <div style="font-weight: 500;">{{ user.username }}</div>
+                                        </td>
+                                        <td><span class="badge"
+                                                style="background: rgba(52, 211, 153, 0.15); color: #34d399; border: 1px solid rgba(52, 211, 153, 0.3);">Student</span>
+                                        </td>
+                                        <td style="text-align: right;">
+                                            <button class="danger-btn small"
+                                                onclick="deleteUser({{ user.id }})">Delete</button>
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+
+                <div id="empty-grade-msg" class="hidden"
+                    style="text-align: center; padding: 2rem; color: var(--muted);">
+                    No students found in this grade.
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    function showMainCategories() {
+        document.getElementById('main-categories').classList.remove('hidden');
+        document.getElementById('category-view').classList.add('hidden');
+        // Reset student view
+        showGradeGrid();
+        // Update URL to remove query param
+        history.pushState({}, "", "{{ url_for('manage_users') }}");
+    }
+
+    function openCategory(role) {
+        document.getElementById('main-categories').classList.add('hidden');
+        document.getElementById('category-view').classList.remove('hidden');
+
+        // Update Header and Form
+        const titles = {
+            'admin': 'Administration',
+            'teacher': 'Teachers',
+            'student': 'Students'
+        };
+        document.getElementById('category-title').textContent = titles[role];
+        document.getElementById('add-user-role-label').textContent = titles[role].slice(0, -1); // Remove 's' roughly
+        if (role === 'admin') document.getElementById('add-user-role-label').textContent = 'Administrator';
+
+        // Set form role
+        document.getElementById('role').value = role;
+
+        // Reset Grade Badge
+        document.getElementById('add-user-grade-badge').classList.add('hidden');
+        document.getElementById('grade_level_hidden').value = '';
+
+        // Show Content
+        document.querySelectorAll('.category-content').forEach(el => el.classList.add('hidden'));
+        document.getElementById(role + '-list')?.classList.remove('hidden');
+        if (role === 'student') {
+            document.getElementById('student-view').classList.remove('hidden');
+            // Hide form in grid view
+            document.getElementById('add-user-panel').classList.add('hidden');
+        } else {
+            // Show form for admin/teacher
+            document.getElementById('add-user-panel').classList.remove('hidden');
+        }
+
+        // Show Reset Button ONLY in Admin view
+        const resetBtn = document.getElementById('reset-system-container');
+        if (resetBtn) {
+            if (role === 'admin') resetBtn.classList.remove('hidden');
+            else resetBtn.classList.add('hidden');
+        }
+    }
+
+    function showGradeStudents(gradeKey) {
+        document.getElementById('grade-selection-grid').classList.add('hidden');
+        document.getElementById('import-students-btn').classList.add('hidden'); // Hide Import Button
+        document.getElementById('student-lists-container').classList.remove('hidden');
+
+        // Show form now that we are in a specific grade
+        document.getElementById('add-user-panel').classList.remove('hidden');
+
+        // Update Form Context (Fixed Grade)
+        document.getElementById('grade_level_hidden').value = gradeKey;
+        const badge = document.getElementById('add-user-grade-badge');
+        badge.textContent = gradeKey;
+        badge.classList.remove('hidden');
+        badge.style.background = 'rgba(52, 211, 153, 0.15)';
+        badge.style.color = '#34d399';
+        badge.style.border = '1px solid rgba(52, 211, 153, 0.3)';
+
+        // Hide all lists first
+        document.querySelectorAll('.grade-student-list').forEach(el => el.classList.add('hidden'));
+        document.getElementById('empty-grade-msg').classList.add('hidden');
+
+        const listId = 'list-' + gradeKey.replace(' ', '-');
+        const listEl = document.getElementById(listId);
+
+        if (listEl) {
+            listEl.classList.remove('hidden');
+        } else {
+            document.getElementById('empty-grade-msg').classList.remove('hidden');
+            document.querySelector('#empty-grade-msg').textContent = `No students found in ${gradeKey}.`;
+        }
+    }
+
+    function showGradeGrid() {
+        document.getElementById('student-lists-container').classList.add('hidden');
+        document.getElementById('grade-selection-grid').classList.remove('hidden');
+        document.getElementById('import-students-btn').classList.remove('hidden'); // Show Import Button
+        document.getElementById('add-user-panel').classList.add('hidden'); // Hide form when going back to grid
+    }
+
+    async function deleteUser(id) {
+        if (!confirm("Are you sure you want to delete this user?")) return;
+        try {
+            const response = await fetch(`/users/delete/${id}`, { method: "POST" });
+            const data = await response.json();
+            if (data.status === "success") {
+                const row = document.getElementById(`user-${id}`);
+                row.style.opacity = '0';
+                setTimeout(() => row.remove(), 300);
+            } else {
+                alert(data.message || "Failed to delete user");
+            }
+        } catch (error) {
+            alert("An error occurred");
+        }
+    }
+
+    // Reset System Logic
+    function confirmReset() {
+        document.getElementById('reset-modal').classList.remove('hidden');
+    }
+
+    function closeResetModal() {
+        document.getElementById('reset-modal').classList.add('hidden');
+        document.getElementById('admin-password').value = '';
+    }
+
+    async function performReset() {
+        const password = document.getElementById('admin-password').value;
+        if (!password) return alert("Please enter your password.");
+
+        if (!confirm("WARNING: This will delete ALL students, teachers, and timetables. Only Admin accounts will remain. This cannot be undone.")) return;
+
+        try {
+            const response = await fetch('/users/reset', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ password: password })
+            });
+            const result = await response.json();
+
+            if (result.status === 'success') {
+                alert("System reset successful. All data has been erased.");
+                window.location.reload();
+            } else {
+                alert(result.message || "Reset failed.");
+            }
+        } catch (e) {
+            alert("An error occurred.");
+        }
+    }
+
+    // Auto-open view from URL
+    document.addEventListener('DOMContentLoaded', () => {
+        const urlParams = new URLSearchParams(window.location.search);
+        const view = urlParams.get('view');
+        if (view && ['admin', 'teacher', 'student'].includes(view)) {
+            openCategory(view);
+        }
+    });
+</script>
+
+<!-- Reset Modal -->
+<div id="reset-modal" class="modal hidden"
+    style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); z-index: 1000; display: flex; align-items: center; justify-content: center;">
+    <div class="panel" style="width: 400px; max-width: 90%;">
+        <h3 style="color: var(--danger); margin-bottom: 1rem;">⚠ Factory Reset</h3>
+        <p style="margin-bottom: 1.5rem; color: var(--text);">
+            This will permanently delete <strong>ALL</strong> students, teachers, and generated timetables.
+            <br><br>
+            Please enter your Admin password to confirm.
+        </p>
+        <input type="password" id="admin-password" class="input-control" placeholder="Admin Password"
+            style="margin-bottom: 1.5rem;">
+
+        <div style="display: flex; justify-content: flex-end; gap: 1rem;">
+            <button class="secondary-btn" onclick="closeResetModal()">Cancel</button>
+            <button class="danger-btn" onclick="performReset()">Erase Everything</button>
+        </div>
+    </div>
+</div>
+{% endblock %}

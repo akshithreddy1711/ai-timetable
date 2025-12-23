@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>AI Timetable Builder</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
+</head>
+
+<body class="app-body">
+    <div class="layout">
+        <aside class="sidebar panel">
+            <div class="sidebar-header">
+                <h2>School Calendar</h2>
+                <p>Adjust the core schedule that guides the solver.</p>
+            </div>
+
+            <div class="field-block">
+                <span class="field-label">Working days</span>
+                <div id="day-picker" class="chip-group"></div>
+            </div>
+
+            <div class="field-block time-slot-field">
+                <div class="field-label-row">
+                    <span class="field-label">Time slots &amp; breaks</span>
+                    <div class="time-slot-actions">
+                        <button id="add-class-slot-btn" type="button" class="secondary-btn small">Add class
+                            slot</button>
+                        <button id="add-break-slot-btn" type="button" class="secondary-btn small">Add break</button>
+                    </div>
+                </div>
+                <p class="field-help">Set durations, start times, and mark breaks to mirror your day.</p>
+                <div id="time-slots-editor" class="time-slots-editor"></div>
+            </div>
+
+        </aside>
+
+        <main class="main">
+            <header class="app-header panel">
+                <div class="title">
+                    <span class="title-icon">AI</span>
+                    <div>
+                        <h1>AI Timetable Builder</h1>
+                        <p>Dropdown-based timetable creation - no typing required!</p>
+                    </div>
+                </div>
+                <div class="header-actions">
+                    <span class="user-info">Admin: {{ current_user.username }}</span>
+                    <a href="{{ url_for('manage_users') }}" class="nav-link"
+                        style="margin-right: 1rem; color: #4b5563; text-decoration: none; font-weight: 500;">Manage
+                        Users</a>
+                    <a href="{{ url_for('logout') }}" class="logout-btn">Logout</a>
+                </div>
+            </header>
+
+            <div id="message-area" class="message"></div>
+
+            <section class="step-card panel" data-step="1">
+                <header>
+                    <h2><span class="step-badge">1</span> Setup</h2>
+                </header>
+                <div id="setup-summary" class="summary-box"></div>
+            </section>
+
+            <section class="step-card panel" data-step="2">
+                <header>
+                    <h2><span class="step-badge">2</span> Add Teachers</h2>
+                </header>
+                <p class="section-help">Choose each teacher's courses, grades, weekly classes, and preferred/forbidden
+                    time slots.</p>
+                <div id="teachers-container" class="cards-grid"></div>
+                <div id="saved-teachers-container" class="saved-teachers"></div>
+            </section>
+
+            <section class="step-card panel" data-step="3">
+                <header>
+                    <h2><span class="step-badge">3</span> Course Requirements</h2>
+                </header>
+                <p class="section-help">As you assign courses and grades to teachers, their class requirements appear
+                    here. Adjust weekly loads and toggle heavy or double sessions.</p>
+                <div class="requirements-filter">
+                    <label for="requirements-class-filter">Show class</label>
+                    <select id="requirements-class-filter"></select>
+                </div>
+                <div class="table-wrapper">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Class</th>
+                                <th>Course</th>
+                                <th>Weekly classes</th>
+                                <th>Heavy?</th>
+                                <th>Allow double session</th>
+                            </tr>
+                        </thead>
+                        <tbody id="requirements-body">
+                            <tr class="empty-row">
+                                <td colspan="5">Assign grades and courses to teachers to populate this table.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <section class="step-card panel" data-step="4">
+                <header>
+                    <h2><span class="step-badge">4</span> Generate Timetable</h2>
+                </header>
+                <p class="section-help">The solver crafts a clash-free timetable that respects all constraints.</p>
+                <div class="generate-row">
+                    <button id="generate-btn" type="button" class="primary-btn">Generate Timetable</button>
+                    <button id="save-btn" type="button" class="secondary-btn hidden">Save to Database</button>
+                    <span id="loading-indicator" class="loading hidden">Calculating schedule...</span>
+                </div>
+            </section>
+
+            <section class="results-section panel">
+                <header>
+                    <h2>Grade Timetables</h2>
+                </header>
+                <div id="class-results" class="results-grid"></div>
+            </section>
+
+            <section class="results-section panel">
+                <header>
+                    <h2>Teacher Timetables</h2>
+                </header>
+                <div id="teacher-results" class="results-grid"></div>
+            </section>
+        </main>
+
+        <aside class="sidebar panel right-sidebar">
+            <div class="sidebar-header">
+                <h2>Saved Timetables</h2>
+            </div>
+            <div id="saved-list" class="saved-list">
+                {% if saved_timetables %}
+                {% for t in saved_timetables %}
+                <div class="saved-item" id="saved-{{ t.id }}">
+                    <div class="saved-info">
+                        <strong>{{ t.title }}</strong>
+                        <small>{{ t.created_at.strftime('%Y-%m-%d %H:%M') }}</small>
+                    </div>
+                    <button class="danger-btn small" onclick="deleteTimetable({{ t.id }})">Delete</button>
+                </div>
+                {% endfor %}
+                {% else %}
+                <p class="empty-text">No saved timetables.</p>
+                {% endif %}
+            </div>
+        </aside>
+    </div>
+
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+</body>
+
+</html>

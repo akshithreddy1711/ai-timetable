@@ -1,0 +1,384 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="dashboard-container">
+    <header class="page-header">
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+            <div>
+                <h1>Welcome, {{ current_user.username }}</h1>
+                <p class="subtitle">Here are your assigned schedules.</p>
+            </div>
+
+            <!-- Week Navigation -->
+            <div class="week-nav"
+                style="display: flex; align-items: center; gap: 1rem; background: var(--surface); padding: 0.5rem 1rem; border-radius: 8px; border: 1px solid var(--panel-border);">
+                <a href="{{ url_for('dashboard', week=week_offset-1) }}" class="secondary-btn small">← Prev</a>
+                <div style="text-align: center;">
+                    <div style="font-weight: 600; font-size: 0.9rem;">Week {{ current_week_num }}</div>
+                    <div style="font-size: 0.8rem; color: var(--muted);">{{ week_start }} - {{ week_end }}</div>
+                </div>
+                <a href="{{ url_for('dashboard', week=week_offset+1) }}" class="secondary-btn small">Next →</a>
+                {% if week_offset != 0 %}
+                <a href="{{ url_for('dashboard') }}" class="secondary-btn small" style="margin-left: 0.5rem;">Today</a>
+                {% endif %}
+            </div>
+        </div>
+    </header>
+
+    {% if merged_schedule %}
+    <!-- Filter Bar -->
+    <div class="panel"
+        style="margin-bottom: 1.5rem; display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; padding: 1.5rem;">
+        <div class="form-group" style="margin-bottom: 0; flex: 1; min-width: 200px;">
+            <label class="field-label" style="display: block; margin-bottom: 0.5rem;">Filter by Grade</label>
+            <select id="gradeFilter" class="input-control" style="width: 100%;">
+                {% if current_user.role != 'student' %}
+                <option value="all">All Grades (Combined)</option>
+                {% endif %}
+                {% for grade in all_grades %}
+                <option value="{{ grade }}">{{ grade }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="form-group" style="margin-bottom: 0; flex: 1; min-width: 200px;">
+            <label class="field-label" style="display: block; margin-bottom: 0.5rem;">Filter by Subject</label>
+            <select id="subjectFilter" class="input-control" style="width: 100%;">
+                <option value="all">All Subjects</option>
+                {% for subject in all_subjects %}
+                <option value="{{ subject }}">{{ subject }}</option>
+                {% endfor %}
+            </select>
+        </div>
+    </div>
+
+    <!-- Combined View -->
+    <div id="view-all" class="timetable-view">
+        <div class="panel">
+            <div class="panel-header" style="display: flex; justify-content: space-between; align-items: center;">
+                <div>
+                    <h2>Combined Schedule</h2>
+                    <p style="color: #9ca3af; font-size: 0.9rem;">Master view of all your classes.</p>
+                </div>
+
+                <!-- Download Button -->
+                <button onclick="openDownloadModal('all')" class="primary-btn small">Download PDF</button>
+            </div>
+            <div class="table-responsive" style="margin-top: 1rem;">
+                <table class="data-table result-table" id="combinedTable">
+                    <thead>
+                        <tr>
+                            <th>Day</th>
+                            {% for label in period_labels %}
+                            <th>{{ label }}</th>
+                            {% endfor %}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for row in merged_schedule %}
+                        <tr>
+                            <td>
+                                <strong>{{ row.day }}</strong>
+                                <div style="font-size: 0.8rem; color: var(--muted); font-weight: normal;">{{ row.date }}
+                                </div>
+                            </td>
+
+                            {% if row.is_holiday %}
+                            <td colspan="{{ period_labels|length }}"
+                                style="background: rgba(248, 113, 113, 0.1); color: var(--danger); text-align: center; font-weight: 500;">
+                                🏖️ Holiday: {{ row.holiday_name }}
+                            </td>
+                            {% else %}
+
+                            {% for cell in row.periods %}
+                            {% if cell == 'Free' %}
+                            <td class="free" style="color: #6b7280;">{{ cell }}</td>
+                            {% elif 'Break' in cell %}
+                            <td class="break-cell" style="background: rgba(251, 191, 36, 0.1); color: #d97706;">{{ cell
+                                }}</td>
+                            {% else %}
+                            <td class="class-cell">
+                                <div class="class-cell-content">
+                                    {% set parts = cell.split(' - ') %}
+                                    {% if parts|length > 1 %}
+                                    <span class="badge subject">{{ parts[0] }}</span>
+                                    {% set grade_clean = parts[1].replace('Grade ', '').strip() %}
+                                    <span class="badge grade grade-{{ grade_clean }}">Grade {{ grade_clean }}</span>
+                                    {% else %}
+                                    <!-- Handle multiple classes or different format -->
+                                    {% if ' / ' in cell %}
+                                    {% for sub_cell in cell.split(' / ') %}
+                                    {% set sub_parts = sub_cell.split(' - ') %}
+                                    {% if sub_parts|length > 1 %}
+                                    <div style="margin-bottom: 4px;">
+                                        <span class="badge subject">{{ sub_parts[0] }}</span>
+                                        <span
+                                            class="badge grade grade-{{ sub_parts[1].replace('Grade ', '').strip() }}">{{
+                                            sub_parts[1] }}</span>
+                                    </div>
+                                    {% else %}
+                                    <span class="badge subject">{{ sub_cell }}</span>
+                                    {% endif %}
+                                    {% endfor %}
+                                    {% else %}
+                                    <span class="badge subject">{{ cell }}</span>
+                                    {% endif %}
+                                    {% endif %}
+                                </div>
+                            </td>
+                            {% endif %}
+                            {% endfor %}
+                            {% endif %}
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Individual Grade Views -->
+    {% for t in timetables %}
+    <div class="timetable-view hidden" data-grade="{{ t.grade }}">
+        <div class="panel">
+            <div class="panel-header" style="display: flex; justify-content: space-between; align-items: center;">
+                <div>
+                    <h2>{{ t.grade }} Schedule</h2>
+                </div>
+                <button onclick="openDownloadModal('{{ t.id }}', '{{ t.grade }}')" class="primary-btn small">Download
+                    PDF</button>
+            </div>
+            <div class="table-responsive" style="margin-top: 1rem;">
+                <table class="data-table result-table">
+                    <thead>
+                        <tr>
+                            <th>Day</th>
+                            {% for label in t.period_labels %}
+                            <th>{{ label }}</th>
+                            {% endfor %}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for row in t.schedule %}
+                        <tr>
+                            <td>
+                                <strong>{{ row.day }}</strong>
+                                <div style="font-size: 0.8rem; color: var(--muted); font-weight: normal;">
+                                    {{ row.date }}
+                                </div>
+                            </td>
+                            {% if row.is_holiday %}
+                            <td colspan="{{ t.period_labels|length }}"
+                                style="background: rgba(248, 113, 113, 0.1); color: var(--danger); text-align: center; font-weight: 500;">
+                                🏖️ Holiday: {{ row.holiday_name }}
+                            </td>
+                            {% else %}
+
+                            {% for cell in row.periods %}
+                            {% if cell == 'Free' %}
+                            <td class="free" style="color: #6b7280;">{{ cell }}</td>
+                            {% elif 'Break' in cell %}
+                            <td class="break-cell" style="background: rgba(251, 191, 36, 0.1); color: #d97706;">
+                                {{ cell }}</td>
+                            {% else %}
+                            <td class="class-cell">
+                                <div class="class-cell-content">
+                                    {% set parts = cell.split(' - ') %}
+                                    {% if parts|length > 1 %}
+                                    <span class="badge subject">{{ parts[0] }}</span>
+                                    <span class="badge grade grade-{{ parts[1].replace('Grade ', '').strip() }}">{{
+                                        parts[1] }}</span>
+                                    {% else %}
+                                    <!-- Handle multiple classes or different format -->
+                                    {% if ' / ' in cell %}
+                                    {% for sub_cell in cell.split(' / ') %}
+                                    {% set sub_parts = sub_cell.split(' - ') %}
+                                    {% if sub_parts|length > 1 %}
+                                    <div style="margin-bottom: 4px;">
+                                        <span class="badge subject">{{ sub_parts[0]
+                                            }}</span>
+                                        <span
+                                            class="badge grade grade-{{ sub_parts[1].replace('Grade ', '').strip() }}">{{
+                                            sub_parts[1] }}</span>
+                                    </div>
+                                    {% else %}
+                                    <span class="badge subject">{{ sub_cell }}</span>
+                                    {% endif %}
+                                    {% endfor %}
+                                    {% else %}
+                                    <span class="badge subject">{{ cell }}</span>
+                                    {% endif %}
+                                    {% endif %}
+                                </div>
+                            </td>
+                            {% endif %}
+                            {% endfor %}
+                            {% endif %}
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+
+    {% else %}
+    <div class="empty-state panel">
+        <p>No timetables found for you yet.</p>
+        <p style="font-size: 0.9rem; color: #9ca3af;">Ask an administrator to generate and
+            save a timetable.</p>
+    </div>
+    {% endif %}
+</div>
+
+<!-- Download Modal -->
+<div id="downloadModal" class="modal" style="display: none;">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3>Download Options</h3>
+            <span class="close" onclick="closeDownloadModal()">&times;</span>
+        </div>
+        <div class="modal-body">
+            <p style="margin-bottom: 1rem;">Select what you want to download:</p>
+
+            <div class="form-group">
+                <label style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem; cursor: pointer;">
+                    <input type="radio" name="downloadType" value="week" checked>
+                    <span>Current Week ({{ week_start }} - {{ week_end }})</span>
+                </label>
+                <label style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem; cursor: pointer;">
+                    <input type="radio" name="downloadType" value="full_term">
+                    <span>Full Term (All Weeks)</span>
+                </label>
+                <label style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer;">
+                    <input type="radio" name="downloadType" value="master">
+                    <span>Master Template (No Dates)</span>
+                </label>
+            </div>
+
+            <div class="modal-actions">
+                <button class="secondary-btn" onclick="closeDownloadModal()">Cancel</button>
+                <button class="primary-btn" onclick="performDownload()">Download</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    let currentDownloadId = null;
+    let currentDownloadGrade = null;
+
+    function openDownloadModal(id, grade) {
+        currentDownloadId = id;
+        currentDownloadGrade = grade;
+        document.getElementById('downloadModal').style.display = 'flex';
+    }
+
+    function closeDownloadModal() {
+        document.getElementById('downloadModal').style.display = 'none';
+    }
+
+    function performDownload() {
+        const type = document.querySelector('input[name="downloadType"]:checked').value;
+        const week = new URLSearchParams(window.location.search).get('week') || '{{ week_offset }}';
+
+        let url;
+        if (currentDownloadId === 'all') {
+            // Combined download logic not fully implemented in backend yet, defaulting to first available or error
+            alert("Combined download not supported yet. Please download individual grade schedules.");
+            closeDownloadModal();
+            return;
+        } else {
+            // Teacher specific download
+            // We need to know if we are downloading a Class schedule or Teacher schedule
+            // The current implementation in dashboard.html iterates 'timetables' which are mixed
+            // But the ID passed is the Timetable ID.
+            // The backend route is /download/<id>/pdf/<type>/<name>
+
+            // Since this is the Teacher Dashboard, we are downloading the Teacher's view of that timetable
+            // OR if it's a student, the Class view.
+
+            const role = "{{ current_user.role }}";
+            const username = "{{ current_user.username }}";
+
+            if (role === 'teacher') {
+                url = `/download/${currentDownloadId}/pdf/teacher/${username}?type=${type}&week=${week}`;
+            } else {
+                // Student
+                // We need the class name. In the loop, t.grade holds the class name (e.g. "Grade 1")
+                url = `/download/${currentDownloadId}/pdf/class/${currentDownloadGrade}?type=${type}&week=${week}`;
+            }
+        }
+
+        window.open(url, '_blank');
+        closeDownloadModal();
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        const gradeFilter = document.getElementById('gradeFilter');
+        const subjectFilter = document.getElementById('subjectFilter');
+        const views = document.querySelectorAll('.timetable-view');
+
+        if (gradeFilter) {
+            // Grade Filter Logic
+            gradeFilter.addEventListener('change', (e) => {
+                const val = e.target.value;
+                views.forEach(v => v.classList.add('hidden'));
+
+                if (val === 'all') {
+                    const viewAll = document.getElementById('view-all');
+                    if (viewAll) {
+                        viewAll.classList.remove('hidden');
+                    } else {
+                        // For students (no combined view), show all individual views
+                        views.forEach(v => v.classList.remove('hidden'));
+                    }
+                } else {
+                    // Match by data-grade attribute
+                    const matches = document.querySelectorAll(`.timetable-view[data-grade="${val}"]`);
+                    matches.forEach(el => el.classList.remove('hidden'));
+                }
+                // Re-apply subject filter
+                applySubjectFilter();
+            });
+
+            // Trigger initial filter state
+            // This ensures if "All Grades" is missing (students), the first grade is shown
+            gradeFilter.dispatchEvent(new Event('change'));
+        }
+
+        if (subjectFilter) {
+            // Subject Filter Logic
+            subjectFilter.addEventListener('change', applySubjectFilter);
+        }
+
+        function applySubjectFilter() {
+            if (!subjectFilter) return;
+            const subject = subjectFilter.value;
+            // Find currently visible table
+            const visibleView = document.querySelector('.timetable-view:not(.hidden)');
+            if (!visibleView) return;
+
+            const cells = visibleView.querySelectorAll('.class-cell');
+
+            cells.forEach(cell => {
+                // Check text content of the badge.subject
+                const subjectBadge = cell.querySelector('.badge.subject');
+                const text = subjectBadge ? subjectBadge.textContent : cell.textContent;
+
+                if (subject === 'all') {
+                    cell.style.opacity = '1';
+                    cell.querySelectorAll('.badge').forEach(b => b.style.opacity = '1');
+                } else {
+                    if (text.includes(subject)) {
+                        cell.style.opacity = '1';
+                        cell.querySelectorAll('.badge').forEach(b => b.style.opacity = '1');
+                    } else {
+                        cell.style.opacity = '0.2'; // Stronger dim
+                    }
+                }
+            });
+        }
+    });
+</script>
+{% endblock %}

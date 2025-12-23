@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <meta charset="utf-8">
+    <title>{{ entity_type }} Timetable - {{ entity_name }}</title>
+    <style>
+        @page {
+            size: A4 landscape;
+            margin: 1cm;
+        }
+
+        body {
+            font-family: Helvetica, Arial, sans-serif;
+            font-size: 12px;
+            color: #333;
+        }
+
+        .page-container {
+            page-break-after: always;
+        }
+
+        .page-container:last-child {
+            page-break-after: auto;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 20px;
+            border-bottom: 2px solid #2563eb;
+            padding-bottom: 10px;
+        }
+
+        h1 {
+            color: #2563eb;
+            margin: 0;
+            font-size: 24px;
+        }
+
+        .meta {
+            color: #666;
+            margin-top: 5px;
+            font-size: 14px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+
+        th,
+        td {
+            border: 1px solid #ccc;
+            padding: 8px;
+            text-align: center;
+            vertical-align: middle;
+        }
+
+        th {
+            background-color: #f3f4f6;
+            font-weight: bold;
+            color: #111;
+        }
+
+        .day-col {
+            font-weight: bold;
+            background-color: #f9fafb;
+            width: 80px;
+        }
+
+        .break-cell {
+            background-color: #fffbeb;
+            color: #92400e;
+            font-style: italic;
+        }
+
+        .free-cell {
+            color: #9ca3af;
+        }
+
+        .holiday-cell {
+            background-color: #fee2e2;
+            color: #b91c1c;
+            font-weight: bold;
+        }
+
+        .footer {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            text-align: center;
+            font-size: 10px;
+            color: #999;
+            border-top: 1px solid #eee;
+            padding-top: 5px;
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-size: 11px;
+            margin: 2px;
+            background: #e5e7eb;
+            color: #374151;
+        }
+
+        .badge.grade {
+            background: #dbeafe;
+            color: #1e40af;
+        }
+    </style>
+</head>
+
+<body>
+
+    {% for week in weeks_data %}
+    <div class="page-container">
+        <div class="header">
+            <h1>{{ entity_type }} Timetable: {{ entity_name }}</h1>
+            <div class="meta">
+                <strong>{{ week.title }}</strong>
+                {% if week.subtitle %}
+                <br>{{ week.subtitle }}
+                {% endif %}
+            </div>
+        </div>
+
+        <table>
+            <thead>
+                <tr>
+                    <th class="day-col">Day</th>
+                    {% for label in period_labels %}
+                    <th>{{ label }}</th>
+                    {% endfor %}
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in week.timetable %}
+                <tr>
+                    <td class="day-col">
+                        {{ row.day }}
+                        {% if row.date_str %}
+                        <div style="font-size: 10px; color: #666; font-weight: normal;">{{ row.date_str }}</div>
+                        {% endif %}
+                    </td>
+
+                    {% if row.is_holiday %}
+                    <td colspan="{{ period_labels|length }}" class="holiday-cell">
+                        🏖️ Holiday: {{ row.holiday_name }}
+                    </td>
+                    {% else %}
+                    {% for cell in row.periods %}
+                    {% if cell == 'Free' %}
+                    <td class="free-cell">Free</td>
+                    {% elif 'Break' in cell %}
+                    <td class="break-cell">{{ cell }}</td>
+                    {% else %}
+                    <td>
+                        {% set parts = cell.split(' - ') %}
+                        {% if parts|length > 1 %}
+                        <strong>{{ parts[0] }}</strong><br>
+                        <span class="badge grade">{{ parts[1] }}</span>
+                        {% else %}
+                        {% if ' / ' in cell %}
+                        {% for sub_cell in cell.split(' / ') %}
+                        <div style="border-bottom: 1px solid #eee; padding: 2px;">{{ sub_cell }}</div>
+                        {% endfor %}
+                        {% else %}
+                        {{ cell }}
+                        {% endif %}
+                        {% endif %}
+                    </td>
+                    {% endif %}
+                    {% endfor %}
+                    {% endif %}
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+
+        <div class="footer">
+            Generated on {{ generated_at }} | Timetable AI
+        </div>
+    </div>
+    {% endfor %}
+
+</body>
+
+</html>

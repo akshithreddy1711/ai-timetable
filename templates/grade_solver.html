@@ -1,0 +1,150 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="dashboard-container">
+    <header class="page-header">
+        <h1>Grade {{ grade_level }} Timetable</h1>
+        <p class="subtitle">Configure and generate the schedule for Grade {{ grade_level }}.</p>
+    </header>
+
+    <div class="stepper">
+        <div class="step active" data-step="1">
+            <div class="step-number">1</div>
+            <div class="step-title">Setup</div>
+        </div>
+        <div class="step" data-step="2">
+            <div class="step-number">2</div>
+            <div class="step-title">Select Teachers</div>
+        </div>
+        <div class="step" data-step="3">
+            <div class="step-number">3</div>
+            <div class="step-title">Requirements</div>
+        </div>
+        <div class="step" data-step="4">
+            <div class="step-number">4</div>
+            <div class="step-title">Generate</div>
+        </div>
+    </div>
+
+    <!-- Step 1: Setup -->
+    <div class="step-content active" id="step1">
+        <div class="panel">
+            <h2>Days & Time Slots</h2>
+            <div class="form-group">
+                <label class="field-label">Working Days</label>
+                <div class="days-checkboxes">
+                    <label><input type="checkbox" name="days" value="Monday" checked> Mon</label>
+                    <label><input type="checkbox" name="days" value="Tuesday" checked> Tue</label>
+                    <label><input type="checkbox" name="days" value="Wednesday" checked> Wed</label>
+                    <label><input type="checkbox" name="days" value="Thursday" checked> Thu</label>
+                    <label><input type="checkbox" name="days" value="Friday" checked> Fri</label>
+                    <label><input type="checkbox" name="days" value="Saturday"> Sat</label>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label class="field-label">Time Slots</label>
+                <div id="timeSlotsContainer" class="slots-container">
+                    <!-- Slots populated by JS -->
+                </div>
+                <div class="slot-actions">
+                    <button type="button" id="addClassSlotBtn" class="secondary-btn small">+ Class Slot</button>
+                    <button type="button" id="addBreakSlotBtn" class="secondary-btn small">+ Break Slot</button>
+                </div>
+            </div>
+
+            <div class="form-actions">
+                <button class="primary-btn next-step-btn">Next: Select Teachers</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Step 2: Select Teachers -->
+    <div class="step-content hidden" id="step2">
+        <div class="panel">
+            <h2>Select Teachers for Grade {{ grade_level }}</h2>
+            <p class="hint">Choose teachers from the database who teach this grade.</p>
+
+            <div class="table-responsive">
+                <table class="data-table" id="teacherSelectionTable">
+                    <thead>
+                        <tr>
+                            <th style="width: 50px;">Select</th>
+                            <th>Name</th>
+                            <th>Email</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <!-- Populated by JS -->
+                    </tbody>
+                </table>
+                <div id="loadingTeachers" class="loading-spinner hidden">Loading teachers...</div>
+            </div>
+
+            <div class="form-actions">
+                <button class="secondary-btn prev-step-btn">Back</button>
+                <button class="primary-btn next-step-btn">Next: Requirements</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Step 3: Requirements -->
+    <div class="step-content hidden" id="step3">
+        <div class="panel">
+            <h2>Course Requirements</h2>
+            <p class="hint">Adjust periods per week for each subject.</p>
+
+            <div class="table-responsive">
+                <table class="data-table" id="requirementsTable">
+                    <thead>
+                        <tr>
+                            <th>Teacher</th>
+                            <th>Subject</th>
+                            <th>Periods/Week</th>
+                            <th>Double Session?</th>
+                            <th>Allow Double?</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <!-- Populated by JS -->
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="form-actions">
+                <button class="secondary-btn prev-step-btn">Back</button>
+                <button class="primary-btn next-step-btn">Next: Generate</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Step 4: Generate -->
+    <div class="step-content hidden" id="step4">
+        <div class="panel">
+            <h2>Generate Timetable</h2>
+            <div class="generate-section">
+                <button id="generateBtn" class="primary-btn large">Generate Timetable</button>
+            </div>
+
+            <div id="resultsArea" class="hidden">
+                <div class="results-header">
+                    <h3>Generated Timetable</h3>
+                    <div class="results-actions">
+                        <button id="downloadPdfBtn" class="secondary-btn">Download PDF</button>
+                        <button id="saveTimetableBtn" class="primary-btn">Save to Database</button>
+                    </div>
+                </div>
+                <div id="timetableGrid" class="timetable-preview">
+                    <!-- Grid populated by JS -->
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<input type="hidden" id="currentGradeLevel" value="{{ grade_level }}">
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/solver.js') }}?v={{ range(1, 10000) | random }}"></script>
+{% endblock %}

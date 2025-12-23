@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Timetable Manager</title>
+    <!-- Inter Font -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Main CSS with Cache Buster -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}?v={{ range(1, 10000) | random }}">
+</head>
+
+<body class="app-body">
+
+    {% if current_user.is_authenticated %}
+    <div class="app-layout">
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <div class="logo">Timetable AI</div>
+            </div>
+
+            <nav class="sidebar-nav">
+                <a href="{{ url_for('dashboard') }}"
+                    class="nav-item {% if request.endpoint == 'dashboard' %}active{% endif %}">
+                    Dashboard
+                </a>
+
+                {% if current_user.role == 'admin' %}
+                <div class="nav-divider"></div>
+                <div class="nav-label">Administration</div>
+
+                <a href="{{ url_for('manage_users') }}"
+                    class="nav-item {% if 'users' in request.endpoint %}active{% endif %}">
+                    Users
+                </a>
+                <a href="{{ url_for('master_view') }}"
+                    class="nav-item {% if request.endpoint == 'master_view' %}active{% endif %}">
+                    Master Schedule
+                </a>
+                <a href="{{ url_for('settings') }}"
+                    class="nav-item {% if request.endpoint == 'settings' %}active{% endif %}">
+                    Settings
+                </a>
+                {% endif %}
+
+                {% if current_user.role == 'admin' %}
+                <div class="nav-divider"></div>
+                <div class="nav-label">Grade Timetables</div>
+
+                {% for i in range(1, 13) %}
+                <a href="{{ url_for('grade_solver', grade_level=i) }}"
+                    class="nav-item {% if request.view_args and request.view_args.get('grade_level') == i|string %}active{% endif %}">
+                    Grade {{ i }}
+                </a>
+                {% endfor %}
+                {% endif %}
+
+                <div class="nav-spacer"></div>
+
+                <a href="{{ url_for('logout') }}" class="nav-item logout">
+                    Logout
+                </a>
+            </nav>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <!-- Flash Messages -->
+            {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+            <div class="flash-messages">
+                {% for category, message in messages %}
+                <div class="flash-message {{ category }}">
+                    {{ message }}
+                </div>
+                {% endfor %}
+            </div>
+            {% endif %}
+            {% endwith %}
+
+            {% block content %}{% endblock %}
+        </main>
+    </div>
+    {% else %}
+    <!-- Login Layout (Centered) -->
+    <div style="min-height: 100vh; display: flex; align-items: center; justify-content: center;">
+        {% block auth_content %}{% endblock %}
+    </div>
+    {% endif %}
+
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+    {% block scripts %}{% endblock %}
+</body>
+
+</html>

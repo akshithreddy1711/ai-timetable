@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="dashboard-container">
+    <header class="page-header">
+        <h1>Dashboard</h1>
+        <p class="subtitle">Welcome back, {{ current_user.username }}</p>
+    </header>
+
+    <section class="quick-actions">
+        <h2>Quick Actions</h2>
+        <div class="action-cards">
+            <a href="{{ url_for('teachers_page') }}" class="action-card">
+                <div class="icon">👥</div>
+                <h3>Manage Teachers</h3>
+                <p>Add or edit teaching staff</p>
+            </a>
+            <a href="{{ url_for('master_view') }}" class="action-card">
+                <div class="icon">📅</div>
+                <h3>Master Schedule</h3>
+                <p>View all timetables</p>
+            </a>
+            <a href="{{ url_for('manage_users') }}" class="action-card">
+                <div class="icon">⚙️</div>
+                <h3>User Management</h3>
+                <p>Manage admin access</p>
+            </a>
+        </div>
+    </section>
+
+    <section class="grade-overview">
+        <h2>Grade Timetables</h2>
+        <div class="grade-grid">
+            {% for i in range(1, 13) %}
+            {% set grade_key = i|string %}
+            <a href="{{ url_for('grade_solver', grade_level=i) }}"
+                class="grade-card {% if grade_status.get(grade_key) %}ready{% endif %}">
+                <div class="grade-number">{{ i }}</div>
+                <div class="grade-label">Grade {{ i }}</div>
+                <div class="grade-status">
+                    {% if grade_status.get(grade_key) %}
+                    <span class="status-badge success">Generated</span>
+                    {% else %}
+                    <span class="status-badge">Empty</span>
+                    {% endif %}
+                </div>
+            </a>
+            {% endfor %}
+        </div>
+    </section>
+</div>
+{% endblock %}

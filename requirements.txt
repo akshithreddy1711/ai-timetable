@@ -1,0 +1,4 @@
+Flask>=3.0
+Flask-Login
+Flask-SQLAlchemy
+xhtml2pdf

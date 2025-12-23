@@ -1,0 +1,215 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="dashboard-container">
+    <header class="page-header">
+        <h1>Master Schedule</h1>
+        <p class="subtitle">View and manage all generated timetables.</p>
+    </header>
+
+    <div class="panel">
+        <div class="panel-header">
+            <h2>Saved Timetables</h2>
+        </div>
+
+        <div class="timetable-list">
+            <div class="table-responsive">
+                <table class="data-table" id="timetablesTable">
+                    <thead>
+                        <tr>
+                            <th>Title</th>
+                            <th>Created At</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <!-- Populated by JS -->
+                    </tbody>
+                </table>
+                <div id="emptyState" class="empty-state hidden">
+                    <p>No timetables generated yet.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Simple View Modal -->
+<div id="viewModal" class="modal hidden">
+    <div class="modal-content panel large">
+        <h2>Timetable View</h2>
+        <div id="viewContent"></div>
+        <div class="form-actions">
+            <button class="secondary-btn" onclick="closeViewModal()">Close</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        loadTimetables();
+    });
+
+    async function loadTimetables() {
+        const tbody = document.querySelector("#timetablesTable tbody");
+        const emptyState = document.getElementById("emptyState");
+        const table = document.getElementById("timetablesTable");
+
+        try {
+            // Add timestamp to prevent caching
+            const res = await fetch('/api/timetables?v=' + Date.now());
+
+            if (!res.ok) throw new Error("Failed to load timetables");
+
+            const data = await res.json();
+
+            tbody.innerHTML = "";
+
+            if (data.length === 0) {
+                table.classList.add("hidden");
+                emptyState.classList.remove("hidden");
+            } else {
+                table.classList.remove("hidden");
+                emptyState.classList.add("hidden");
+
+                data.forEach(t => {
+                    const tr = document.createElement("tr");
+                    tr.innerHTML = `
+                    <td>${t.title}</td>
+                    <td>${t.created_at}</td>
+                    <td>
+                        <button class="secondary-btn small" onclick="viewTimetable(${t.id})">View</button>
+                        <button class="danger-btn small" onclick="deleteSavedTimetable(${t.id}, this)">Delete</button>
+                    </td>
+                `;
+                    tbody.appendChild(tr);
+                });
+            }
+        } catch (err) {
+            console.error("Error loading timetables:", err);
+            tbody.innerHTML = `<tr><td colspan="3" style="color:red;">Error loading data. Please refresh.</td></tr>`;
+        }
+    }
+
+    async function deleteSavedTimetable(id, btnElement) {
+        if (!confirm('Are you sure you want to delete this timetable?')) return;
+
+        // Visual feedback
+        const originalText = btnElement.textContent;
+        btnElement.textContent = "Deleting...";
+        btnElement.disabled = true;
+
+        try {
+            const res = await fetch(`/delete/${id}`, { method: 'POST' });
+            const data = await res.json();
+
+            if (res.ok && data.status === 'success') {
+                // Success! Reload the list to be 100% sure
+                await loadTimetables();
+            } else {
+                throw new Error(data.message || "Unknown error");
+            }
+        } catch (err) {
+            console.error("Delete failed:", err);
+            alert('Error deleting timetable: ' + err.message);
+            btnElement.textContent = originalText;
+            btnElement.disabled = false;
+        }
+    }
+
+    async function viewTimetable(id) {
+        const modal = document.getElementById('viewModal');
+        const content = document.getElementById('viewContent');
+
+        content.innerHTML = '<div style="text-align:center; padding: 2rem;"><p>Loading timetable data...</p></div>';
+        modal.classList.remove('hidden');
+
+        try {
+            const res = await fetch(`/view/${id}`);
+            if (!res.ok) throw new Error("Failed to load timetable data");
+
+            const data = await res.json();
+            renderTimetableData(data, content);
+        } catch (err) {
+            console.error(err);
+            content.innerHTML = `<div style="color: var(--danger); padding: 1rem;">Error: ${err.message}</div>`;
+        }
+    }
+
+    function renderTimetableData(data, container) {
+        let html = '';
+
+        // We'll show Class Timetables by default as it's the most common view
+        if (data.class_timetables && Object.keys(data.class_timetables).length > 0) {
+            // Sort grades naturally
+            const grades = Object.keys(data.class_timetables).sort((a, b) => {
+                const numA = parseInt(a.replace(/\D/g, '')) || 0;
+                const numB = parseInt(b.replace(/\D/g, '')) || 0;
+                return numA - numB;
+            });
+
+            grades.forEach(grade => {
+                const schedule = data.class_timetables[grade];
+                html += `<div style="margin-bottom: 2rem;">`;
+                html += `<h3 style="margin-bottom: 0.5rem; color: var(--primary);">${grade}</h3>`;
+                html += `<div class="table-responsive">`;
+                html += `<table class="data-table result-table" style="width:100%">`;
+
+                // Header
+                html += `<thead><tr><th>Day</th>`;
+                data.period_labels.forEach(label => {
+                    html += `<th>${label}</th>`;
+                });
+                html += `</tr></thead>`;
+
+                // Body
+                html += `<tbody>`;
+                schedule.forEach(row => {
+                    html += `<tr>`;
+                    html += `<td><strong>${row.day}</strong></td>`;
+
+                    row.periods.forEach(cell => {
+                        let cellClass = '';
+                        let cellContent = cell;
+
+                        if (cell === 'Free') {
+                            cellClass = 'free';
+                            cellContent = '<span style="color: var(--muted);">Free</span>';
+                        } else if (cell.includes('Break')) {
+                            cellClass = 'break-cell';
+                            cellContent = `<span style="color: #d97706;">${cell}</span>`;
+                        } else {
+                            cellClass = 'class-cell';
+                            // Format: Subject - Teacher
+                            const parts = cell.split(' - ');
+                            if (parts.length > 1) {
+                                cellContent = `
+                                    <div class="class-cell-content">
+                                        <span class="badge subject">${parts[0]}</span>
+                                        <span class="badge teacher">${parts[1]}</span>
+                                    </div>
+                                `;
+                            } else {
+                                cellContent = `<span class="badge subject">${cell}</span>`;
+                            }
+                        }
+
+                        html += `<td class="${cellClass}">${cellContent}</td>`;
+                    });
+
+                    html += `</tr>`;
+                });
+                html += `</tbody></table></div></div>`;
+            });
+        } else {
+            html = '<p>No class timetables found in this save.</p>';
+        }
+
+        container.innerHTML = html;
+    }
+
+    function closeViewModal() {
+        document.getElementById('viewModal').classList.add('hidden');
+    }
+</script>
+{% endblock %}

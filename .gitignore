@@ -1,0 +1,27 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.log
+.Python
+
+# Environments
+.venv/
+venv/
+env/
+
+# Flask / tooling
+instance/
+.pytest_cache/
+
+# Editors / OS
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Generated artifacts
+*.csv
+*.sqlite*
+*.db

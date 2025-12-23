@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="dashboard-container">
+    <header class="page-header">
+        <h1>System Settings</h1>
+        <p class="subtitle">Manage academic year dates and holidays.</p>
+    </header>
+
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; margin-top: 2rem;">
+
+        <!-- Academic Year Settings -->
+        <div class="panel">
+            <h2 style="margin-bottom: 1.5rem;">Academic Year</h2>
+            <form action="{{ url_for('update_settings') }}" method="POST">
+                <div class="form-group">
+                    <label class="field-label">Term Start Date</label>
+                    <input type="date" name="term_start" class="input-control" value="{{ settings.term_start }}"
+                        required>
+                    <p style="font-size: 0.85rem; color: var(--muted); margin-top: 0.5rem;">
+                        The first day of the school year. Used to calculate "Week 1", "Week 2", etc.
+                    </p>
+                </div>
+                <div class="form-group">
+                    <label class="field-label">Term End Date</label>
+                    <input type="date" name="term_end" class="input-control" value="{{ settings.term_end }}" required>
+                </div>
+                <button type="submit" class="primary-btn">Save Dates</button>
+            </form>
+        </div>
+
+        <!-- Holiday Management -->
+        <div class="panel">
+            <h2 style="margin-bottom: 1.5rem;">Holidays</h2>
+
+            <!-- Add Holiday Form -->
+            <form action="{{ url_for('add_holiday') }}" method="POST"
+                style="background: var(--surface); padding: 1rem; border-radius: 8px; border: 1px solid var(--panel-border); margin-bottom: 1.5rem;">
+                <div style="display: flex; gap: 1rem; align-items: flex-end;">
+                    <div style="flex: 1;">
+                        <label class="field-label">Date</label>
+                        <input type="date" name="date" class="input-control" required>
+                    </div>
+                    <div style="flex: 2;">
+                        <label class="field-label">Holiday Name</label>
+                        <input type="text" name="name" class="input-control" placeholder="e.g. Winter Break" required>
+                    </div>
+                    <button type="submit" class="primary-btn">Add</button>
+                </div>
+            </form>
+
+            <!-- Holiday List -->
+            <div class="table-responsive" style="max-height: 400px; overflow-y: auto;">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Date</th>
+                            <th>Name</th>
+                            <th style="text-align: right;">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for holiday in holidays %}
+                        <tr>
+                            <td>{{ holiday.date.strftime('%Y-%m-%d') }}</td>
+                            <td>{{ holiday.name }}</td>
+                            <td style="text-align: right;">
+                                <form action="{{ url_for('delete_holiday', id=holiday.id) }}" method="POST"
+                                    style="display: inline;">
+                                    <button type="submit" class="danger-btn small"
+                                        onclick="return confirm('Remove this holiday?')">Remove</button>
+                                </form>
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr>
+                            <td colspan="3" style="text-align: center; color: var(--muted); padding: 2rem;">No holidays
+                                added yet.</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
